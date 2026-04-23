@@ -1,75 +1,35 @@
-# React + TypeScript + Vite
+Fullstack Todo App
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Приложение для управления задачами с синхронизацией между клиентом и сервером
 
-Currently, two official plugins are available:
+Области хранения данных:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Бэкенд (Node.js/Express): in-memory массив задач (позже легко заменяется на JSON/PostgreSQL без изменения контракта)
+- API-слой (RTK Query): клиентский кэш запросов, управление тегами, обработка мутаций и сетевых состояний
+- Redux Store: единое хранилище состояния фронтенда (кэш RTK Query + локальные UI-селекторы)
 
-## React Compiler
+Сущности приложения:
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+- Задача (Todo): Бэкенд (CRUD-хранилище), API (маршруты /api/todos), Стор (кэш todosApi + реактивный рендер)
+- Фильтр & Статистика: Только клиент (вычисляются на лету через useMemo, не сохраняются в сторе или БД)
+- Конфигурация окружения: Порт сервера, CORS-правила, baseUrl API (хранятся в константах/env)
 
-Note: This will impact Vite dev & build performances.
+Логическая схема хранения (Бэкенд / In-Memory):
 
-## Expanding the ESLint configuration
+- задачи - todos: id (UUID v4) / text (string) / completed (boolean) / createdAt (ISO timestamp)
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Схема состояния на Бэкенде (API-процесс):
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- todos: Todo[] — массив объектов, живёт в памяти процесса Node.js до перезапуска
+- request validation — проверка text.trim().length > 0, валидация существования id при PATCH/DELETE
+- response format — стандартизированный JSON: Todo, { error: string }, { success: true }, HTTP-коды 200/201/400/404
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+Схема для Redux стора (на клиенте):
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+- todosApi (RTK Query cache):
+    - getTodos: Todo[] (автоматический фетч при монтировании, тег ["Todos"])
+    - addTodo, updateTodo, deleteTodo: мутации с invalidatesTags: ["Todos"] (мгновенная инвалидация кэша)
+- uiState (локальное состояние компонентов):
+    - filter: 'all' | 'active' | 'completed'
+    - stats: { total: number, active: number, completed: number } (производное значение)
+- Принцип работы: Фильтры и статистика не дублируются в сторе. Они являются derived state и вычисляются напрямую из data RTK Query через useMemo при каждом рендере. Это исключает рассинхрон и упрощает поддержку.
