@@ -4,7 +4,12 @@ import cors from "cors";
 const port = 3007;
 const app = express();
 
-let todos: Array<{ id: string; text: string; completed: boolean }> = [];
+let todos: Array<{
+  id: string;
+  text: string;
+  completed: boolean;
+  createdAt: string;
+}> = [];
 
 app.use(
   cors({
@@ -19,7 +24,7 @@ app.get("/api/todos", (req, res) => {
   res.status(200).json(todos);
 });
 
-app.post("api/todos", (req, res) => {
+app.post("/api/todos", (req, res) => {
   const { text } = req.body;
 
   if (!text || text.trim() === "") {
@@ -28,6 +33,7 @@ app.post("api/todos", (req, res) => {
 
   const newTodo = {
     id: crypto.randomUUID(),
+    createdAt: new Date().toISOString(),
     text: text.trim(),
     completed: false,
   };
@@ -36,7 +42,7 @@ app.post("api/todos", (req, res) => {
   res.status(201).json(newTodo);
 });
 
-app.patch("api/todos:id", (req, res) => {
+app.patch("/api/todos/:id", (req, res) => {
   const { id } = req.params;
   const { text, completed } = req.body;
 
@@ -52,7 +58,7 @@ app.patch("api/todos:id", (req, res) => {
   res.status(200).json(todos[index]);
 });
 
-app.delete("api/todos:id", (req, res) => {
+app.delete("/api/todos/:id", (req, res) => {
   const { id } = req.params;
 
   const index = todos.findIndex((todo) => todo.id === id);
